@@ -103,7 +103,8 @@ def main():
                         if extract_choice == 'y':
                             conversation = extractor.extract_conversation(session_paths[0])
                             if conversation:
-                                output = extractor.save_as_markdown(conversation, sessions[0][1])
+                                project = extractor.get_project_key(session_paths[0])
+                                output = extractor.save_as_markdown(conversation, sessions[0][1], project=project)
                                 print(f"✅ Saved: {output.name}")
                     else:
                         # Multiple results, let user choose
@@ -121,7 +122,10 @@ def main():
                                 if extract_choice == 'y':
                                     conversation = extractor.extract_conversation(session_paths[view_num - 1])
                                     if conversation:
-                                        output = extractor.save_as_markdown(conversation, sessions[view_num - 1][1])
+                                        project = extractor.get_project_key(session_paths[view_num - 1])
+                                        output = extractor.save_as_markdown(
+                                            conversation, sessions[view_num - 1][1], project=project
+                                        )
                                         print(f"✅ Saved: {output.name}")
                         except (ValueError, IndexError):
                             print("❌ Invalid selection")
@@ -132,7 +136,8 @@ def main():
                         print(f"\n📤 Extracting session {i}...")
                         conversation = extractor.extract_conversation(session_path)
                         if conversation:
-                            output = extractor.save_as_markdown(conversation, sid)
+                            project = extractor.get_project_key(session_path)
+                            output = extractor.save_as_markdown(conversation, sid, project=project)
                             print(f"✅ Saved: {output.name}")
                 
                 elif choice == 'Q':

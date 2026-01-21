@@ -90,6 +90,37 @@ class TestClaudeConversationExtractor(unittest.TestCase):
         self.assertIn("## 🤖 Claude", content)
         self.assertIn("Hello! How can I help?", content)
 
+    def test_save_as_markdown_with_project_subfolder(self):
+        """Test saving conversation uses project subfolder and filename."""
+        conversation = [
+            {
+                "role": "user",
+                "content": "Hello Claude",
+                "timestamp": "2025-05-25T10:00:00Z",
+            }
+        ]
+
+        result = self.extractor.save_as_markdown(
+            conversation, "test-session-id", project="bsgangmoves"
+        )
+
+        self.assertIsNotNone(result)
+        self.assertTrue(result.exists())
+        self.assertEqual(result.parent, Path(self.temp_dir) / "bsgangmoves")
+        self.assertTrue(result.name.startswith("claude-bsgangmoves-"))
+        self.assertTrue(result.name.endswith(".md"))
+
+    def test_get_project_key_from_claude_dir_name(self):
+        """Test deriving project key from Claude project directory name."""
+        home_parts = [p for p in Path.home().parts if p not in ("/", "")]
+        home_slug = "-" + "-".join(home_parts) if home_parts else ""
+
+        session_path = Path("/tmp") / f"{home_slug}-bsgangmoves" / "abc.jsonl"
+        self.assertEqual(self.extractor.get_project_key(session_path), "bsgangmoves")
+
+        session_path_home = Path("/tmp") / home_slug / "abc.jsonl"
+        self.assertEqual(self.extractor.get_project_key(session_path_home), "home")
+
     def test_extract_conversation_valid_jsonl(self):
         """Test extracting conversation from valid JSONL"""
         # Create a temporary JSONL file

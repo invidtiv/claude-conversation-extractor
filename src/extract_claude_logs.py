@@ -9,6 +9,7 @@ readable markdown files.
 
 import argparse
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -51,6 +52,36 @@ class ClaudeConversationExtractor:
                 self.output_dir.mkdir(exist_ok=True)
 
         print(f"📁 Saving logs to: {self.output_dir}")
+
+    def get_project_key(self, session_path: Path) -> str:
+        """Derive a stable project key from a Claude project directory name.
+
+        Examples (on /home/bsdev):
+          - "-home-bsdev" -> "home"
+          - "-home-bsdev-bsgangmoves" -> "bsgangmoves"
+          - "-home-bsdev-bs-alert-bot" -> "bs-alert-bot"
+        """
+        project_dir = session_path.parent.name
+
+        home_parts = [p for p in Path.home().parts if p not in ("/", "")]
+        home_slug = "-" + "-".join(home_parts) if home_parts else ""
+
+        if home_slug and project_dir == home_slug:
+            key = "home"
+        elif home_slug and project_dir.startswith(home_slug + "-"):
+            key = project_dir[len(home_slug) + 1 :]
+        else:
+            key = project_dir.lstrip("-") or "home"
+
+        key = re.sub(r"[^A-Za-z0-9._-]+", "_", key).strip("._-")
+        return key or "home"
+
+    def _get_output_dir_for_project(self, project: Optional[str]) -> Path:
+        if not project:
+            return self.output_dir
+        project_dir = self.output_dir / project
+        project_dir.mkdir(parents=True, exist_ok=True)
+        return project_dir
 
     def find_sessions(self, project_path: Optional[str] = None) -> List[Path]:
         """Find all JSONL session files, sorted by most recent first."""
@@ -285,7 +316,7 @@ class ClaudeConversationExtractor:
             input("\nPress Enter to continue...")
 
     def save_as_markdown(
-        self, conversation: List[Dict[str, str]], session_id: str
+        self, conversation: List[Dict[str, str]], session_id: str, project: Optional[str] = None
     ) -> Optional[Path]:
         """Save conversation as clean markdown file."""
         if not conversation:
@@ -306,8 +337,9 @@ class ClaudeConversationExtractor:
             date_str = datetime.now().strftime("%Y-%m-%d")
             time_str = ""
 
-        filename = f"claude-conversation-{date_str}-{session_id[:8]}.md"
-        output_path = self.output_dir / filename
+        name_key = project or "conversation"
+        filename = f"claude-{name_key}-{date_str}-{session_id[:8]}.md"
+        output_path = self._get_output_dir_for_project(project) / filename
 
         with open(output_path, "w", encoding="utf-8") as f:
             f.write("# Claude Conversation Log\n\n")
@@ -344,7 +376,7 @@ class ClaudeConversationExtractor:
         return output_path
     
     def save_as_json(
-        self, conversation: List[Dict[str, str]], session_id: str
+        self, conversation: List[Dict[str, str]], session_id: str, project: Optional[str] = None
     ) -> Optional[Path]:
         """Save conversation as JSON file."""
         if not conversation:
@@ -361,8 +393,9 @@ class ClaudeConversationExtractor:
         else:
             date_str = datetime.now().strftime("%Y-%m-%d")
 
-        filename = f"claude-conversation-{date_str}-{session_id[:8]}.json"
-        output_path = self.output_dir / filename
+        name_key = project or "conversation"
+        filename = f"claude-{name_key}-{date_str}-{session_id[:8]}.json"
+        output_path = self._get_output_dir_for_project(project) / filename
 
         # Create JSON structure
         output = {
@@ -378,7 +411,7 @@ class ClaudeConversationExtractor:
         return output_path
     
     def save_as_html(
-        self, conversation: List[Dict[str, str]], session_id: str
+        self, conversation: List[Dict[str, str]], session_id: str, project: Optional[str] = None
     ) -> Optional[Path]:
         """Save conversation as HTML file with syntax highlighting."""
         if not conversation:
@@ -398,8 +431,9 @@ class ClaudeConversationExtractor:
             date_str = datetime.now().strftime("%Y-%m-%d")
             time_str = ""
 
-        filename = f"claude-conversation-{date_str}-{session_id[:8]}.html"
-        output_path = self.output_dir / filename
+        name_key = project or "conversation"
+        filename = f"claude-{name_key}-{date_str}-{session_id[:8]}.html"
+        output_path = self._get_output_dir_for_project(project) / filename
 
         # HTML template with modern styling
         html_content = f"""<!DOCTYPE html>
@@ -523,7 +557,11 @@ class ClaudeConversationExtractor:
         return output_path
 
     def save_conversation(
-        self, conversation: List[Dict[str, str]], session_id: str, format: str = "markdown"
+        self,
+        conversation: List[Dict[str, str]],
+        session_id: str,
+        format: str = "markdown",
+        project: Optional[str] = None,
     ) -> Optional[Path]:
         """Save conversation in the specified format.
         
@@ -531,13 +569,14 @@ class ClaudeConversationExtractor:
             conversation: The conversation data
             session_id: Session identifier
             format: Output format ('markdown', 'json', 'html')
+            project: Optional project key for naming/subfoldering
         """
         if format == "markdown":
-            return self.save_as_markdown(conversation, session_id)
+            return self.save_as_markdown(conversation, session_id, project=project)
         elif format == "json":
-            return self.save_as_json(conversation, session_id)
+            return self.save_as_json(conversation, session_id, project=project)
         elif format == "html":
-            return self.save_as_html(conversation, session_id)
+            return self.save_as_html(conversation, session_id, project=project)
         else:
             print(f"❌ Unsupported format: {format}")
             return None
@@ -685,7 +724,10 @@ class ClaudeConversationExtractor:
                 session_path = sessions[idx]
                 conversation = self.extract_conversation(session_path, detailed=detailed)
                 if conversation:
-                    output_path = self.save_conversation(conversation, session_path.stem, format=format)
+                    project = self.get_project_key(session_path)
+                    output_path = self.save_conversation(
+                        conversation, session_path.stem, format=format, project=project
+                    )
                     success += 1
                     msg_count = len(conversation)
                     print(
@@ -873,27 +915,41 @@ Examples:
         if file_paths_list:
             print("\n" + "=" * 60)
             try:
-                view_choice = input("\nView a conversation? Enter number (1-{}) or press Enter to skip: ".format(
-                    len(file_paths_list))).strip()
-                
+                view_choice = input(
+                    "\nView a conversation? Enter number (1-{}) or press Enter to skip: ".format(
+                        len(file_paths_list)
+                    )
+                ).strip()
+
                 if view_choice.isdigit():
                     view_num = int(view_choice)
                     if 1 <= view_num <= len(file_paths_list):
                         selected_path = file_paths_list[view_num - 1]
                         extractor.display_conversation(selected_path, detailed=args.detailed)
-                        
+
                         # Offer to extract after viewing
-                        extract_choice = input("\n📤 Extract this conversation? (y/N): ").strip().lower()
-                        if extract_choice == 'y':
-                            conversation = extractor.extract_conversation(selected_path, detailed=args.detailed)
+                        extract_choice = input(
+                            "\n📤 Extract this conversation? (y/N): "
+                        ).strip().lower()
+                        if extract_choice == "y":
+                            conversation = extractor.extract_conversation(
+                                selected_path, detailed=args.detailed
+                            )
                             if conversation:
                                 session_id = selected_path.stem
+                                project = extractor.get_project_key(selected_path)
                                 if args.format == "json":
-                                    output = extractor.save_as_json(conversation, session_id)
+                                    output = extractor.save_as_json(
+                                        conversation, session_id, project=project
+                                    )
                                 elif args.format == "html":
-                                    output = extractor.save_as_html(conversation, session_id)
+                                    output = extractor.save_as_html(
+                                        conversation, session_id, project=project
+                                    )
                                 else:
-                                    output = extractor.save_as_markdown(conversation, session_id)
+                                    output = extractor.save_as_markdown(
+                                        conversation, session_id, project=project
+                                    )
                                 print(f"✅ Saved: {output.name}")
             except (EOFError, KeyboardInterrupt):
                 print("\n👋 Cancelled")
@@ -1005,7 +1061,8 @@ def launch_interactive():
                     conversation = extractor.extract_conversation(selected_file)
                     if conversation:
                         session_id = selected_file.stem
-                        output = extractor.save_as_markdown(conversation, session_id)
+                        project = extractor.get_project_key(selected_file)
+                        output = extractor.save_as_markdown(conversation, session_id, project=project)
                         print(f"✅ Saved: {output.name}")
             except (EOFError, KeyboardInterrupt):
                 print("\n👋 Cancelled")

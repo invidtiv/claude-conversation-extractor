@@ -2,6 +2,7 @@
 """Setup script for Claude Conversation Extractor"""
 
 import atexit
+import sys
 from pathlib import Path
 
 from setuptools import setup
@@ -33,73 +34,81 @@ class PostInstallCommand(install):
 this_directory = Path(__file__).parent
 long_description = (this_directory / "README.md").read_text(encoding="utf-8")
 
-setup(
-    name="claude-conversation-extractor",
-    version="1.1.2",
-    author="Dustin Kirby",
-    author_email="",  # Contact via GitHub
-    description=(
-        "Export Claude Code conversations from ~/.claude/projects. "
-        "Extract, search, and backup Claude chat history to markdown files."
-    ),
-    long_description=long_description,
-    long_description_content_type="text/markdown",
-    url="https://github.com/ZeroSumQuant/claude-conversation-extractor",
-    project_urls={
-        "Bug Tracker": (
-            "https://github.com/ZeroSumQuant/claude-conversation-extractor/issues"
+def do_setup():
+    setup(
+        name="claude-conversation-extractor",
+        version="1.1.2",
+        author="Dustin Kirby",
+        author_email="",  # Contact via GitHub
+        description=(
+            "Export Claude Code conversations from ~/.claude/projects. "
+            "Extract, search, and backup Claude chat history to markdown files."
         ),
-        "Documentation": (
-            "https://github.com/ZeroSumQuant/claude-conversation-extractor#readme"
-        ),
-        "Source": "https://github.com/ZeroSumQuant/claude-conversation-extractor",
-    },
-    classifiers=[
-        "Development Status :: 5 - Production/Stable",
-        "Intended Audience :: Developers",
-        "Intended Audience :: End Users/Desktop",
-        "Topic :: Software Development :: Libraries :: Python Modules",
-        "Topic :: Text Processing :: Markup :: Markdown",
-        "Topic :: Communications :: Chat",
-        "Topic :: System :: Archiving :: Backup",
-        "Topic :: Utilities",
-        "License :: OSI Approved :: MIT License",
-        "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3.8",
-        "Programming Language :: Python :: 3.9",
-        "Programming Language :: Python :: 3.10",
-        "Programming Language :: Python :: 3.11",
-        "Programming Language :: Python :: 3.12",
-        "Operating System :: OS Independent",
-        "Environment :: Console",
-    ],
-    python_requires=">=3.8",
-    package_dir={"": "src"},
-    py_modules=[
-        "extract_claude_logs",
-        "interactive_ui",
-        "search_conversations",
-        "realtime_search",
-        "search_cli",
-    ],
-    entry_points={
-        "console_scripts": [
-            "claude-extract=extract_claude_logs:launch_interactive",  # Primary command
-            "claude-logs=extract_claude_logs:launch_interactive",     # Kept for backward compatibility
-            "claude-start=extract_claude_logs:launch_interactive",    # Alternative alias
-            "claude-search=search_cli:main",                          # Direct search command
+        long_description=long_description,
+        long_description_content_type="text/markdown",
+        url="https://github.com/ZeroSumQuant/claude-conversation-extractor",
+        project_urls={
+            "Bug Tracker": (
+                "https://github.com/ZeroSumQuant/claude-conversation-extractor/issues"
+            ),
+            "Documentation": (
+                "https://github.com/ZeroSumQuant/claude-conversation-extractor#readme"
+            ),
+            "Source": "https://github.com/ZeroSumQuant/claude-conversation-extractor",
+        },
+        classifiers=[
+            "Development Status :: 5 - Production/Stable",
+            "Intended Audience :: Developers",
+            "Intended Audience :: End Users/Desktop",
+            "Topic :: Software Development :: Libraries :: Python Modules",
+            "Topic :: Text Processing :: Markup :: Markdown",
+            "Topic :: Communications :: Chat",
+            "Topic :: System :: Archiving :: Backup",
+            "Topic :: Utilities",
+            "License :: OSI Approved :: MIT License",
+            "Programming Language :: Python :: 3",
+            "Programming Language :: Python :: 3.8",
+            "Programming Language :: Python :: 3.9",
+            "Programming Language :: Python :: 3.10",
+            "Programming Language :: Python :: 3.11",
+            "Programming Language :: Python :: 3.12",
+            "Operating System :: OS Independent",
+            "Environment :: Console",
         ],
-    },
-    cmdclass={
-        "install": PostInstallCommand,
-    },
-    install_requires=[],  # No dependencies!
-    keywords=(
-        "export-claude-code-conversations claude-conversation-extractor "
-        "claude-code-export-tool backup-claude-code-logs save-claude-chat-history "
-        "claude-jsonl-to-markdown extract-claude-sessions claude-code-no-export-button "
-        "where-are-claude-code-logs-stored claude-terminal-logs anthropic-claude-code "
-        "search-claude-conversations claude-code-logs-location ~/.claude/projects "
-        "export-claude-conversations extract-claude-code backup-claude-sessions"
-    ),
-)
+        python_requires=">=3.8",
+        package_dir={"": "src"},
+        py_modules=[
+            "extract_claude_logs",
+            "interactive_ui",
+            "search_conversations",
+            "realtime_search",
+            "search_cli",
+        ],
+        entry_points={
+            "console_scripts": [
+                "claude-start=extract_claude_logs:launch_interactive",  # Interactive UI
+                "claude-extract=extract_claude_logs:main",              # CLI extraction/search
+                "claude-search=search_cli:main",                        # Direct search command
+                "claude-logs=extract_claude_logs:launch_interactive",   # Backward compatibility
+            ],
+        },
+        cmdclass={
+            "install": PostInstallCommand,
+        },
+        install_requires=[],  # No dependencies!
+        keywords=(
+            "export-claude-code-conversations claude-conversation-extractor "
+            "claude-code-export-tool backup-claude-code-logs save-claude-chat-history "
+            "claude-jsonl-to-markdown extract-claude-sessions claude-code-no-export-button "
+            "where-are-claude-code-logs-stored claude-terminal-logs anthropic-claude-code "
+            "search-claude-conversations claude-code-logs-location ~/.claude/projects "
+            "export-claude-conversations extract-claude-code backup-claude-sessions"
+        ),
+    )
+
+
+if __name__ == "__main__":
+    # If someone runs `python setup.py` with no args, default to install.
+    if len(sys.argv) == 1:
+        sys.argv.append("install")
+    do_setup()
